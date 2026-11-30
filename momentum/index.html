@@ -668,14 +668,6 @@
                         required
                         aria-label="Login password"
                         autocomplete="current-password">
-                    <input id="otp-code" type="text"
-                        placeholder="Enter OTP code"
-                        class="p-2 rounded-lg border dark:bg-gray-900 dark:text-white w-full mb-4"
-                        aria-label="OTP code">
-                    <button onclick="verifyOtpCode()"
-                        class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 w-full sm:w-auto"
-                        aria-label="Verify OTP">Verify OTP</button>
-
                     <button type="button"
                         onclick="resetPassword(document.getElementById('login-email').value)"
                         class="text-blue-600 dark:text-blue-400 hover:underline text-sm"
@@ -689,11 +681,6 @@
                             class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                             aria-label="Login">Login</button>
                     </div>
-                    <button type="button"
-                        onclick="loginWithMagicLink(document.getElementById('login-email').value)"
-                        class="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 mt-2"
-                        aria-label="Login with magic link">Login with Magic
-                        Link</button>
                 </form>
                 <form id="signup-form" class="hidden space-y-4"
                     onsubmit="event.preventDefault(); signUpWithEmail(document.getElementById('signup-email').value, document.getElementById('signup-password').value);">
@@ -772,6 +759,12 @@
             container.classList.toggle('hidden', !isTopBarOpen);
         }
     </script>
+
+        <!-- Optional Firebase services. Configure config.js to enable accounts and cloud sync. -->
+        <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+        <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+        <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+        <script defer src="../config.js"></script>
 
         <!-- Native Features Module -->
         <script type="module">
