@@ -8,7 +8,7 @@ function uuidv4() {
     });
 }
 
-// State variables (no Supabase)
+// Local-first state remains available without a network connection.
 let skills = JSON.parse(localStorage.getItem('skills')) || [];
 let currentSkillId = null;
 let darkMode = localStorage.getItem('darkMode') === 'true';
@@ -19,7 +19,116 @@ let lastActivityDate = localStorage.getItem('lastActivityDate') || null;
 let progressChart = null;
 let styledLogs = JSON.parse(localStorage.getItem('styledLogs')) || [];
 let styledToSellMode = localStorage.getItem('styledToSellMode') === 'true';
-let user = JSON.parse(localStorage.getItem('momentum_user')) || null;
+let user = null;
+let momentumClient = null;
+let cloudSyncTimer = null;
+const MOMENTUM_STATE_KEYS = [
+    'skills', 'userXP', 'userLevel', 'streak', 'lastActivityDate', 'darkMode',
+    'styledLogs', 'styledToSellMode', 'unlockedBadges', 'hasOnboarded'
+];
+
+function getMomentumClient() {
+    if (momentumClient) return momentumClient;
+    const config = window.MOMENTUM_FIREBASE_CONFIG;
+    if (!config?.apiKey || !config?.projectId || !config?.appId || config.projectId === 'YOUR_PROJECT_ID' || !window.firebase?.initializeApp) return null;
+    const app = window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(config);
+    const db = app.firestore();
+    db.enablePersistence({ synchronizeTabs: true }).catch(error => {
+        if (error.code !== 'failed-precondition' && error.code !== 'unimplemented') console.warn('Offline cache unavailable:', error);
+    });
+    momentumClient = { app, auth: app.auth(), db };
+    return momentumClient;
+}
+
+function collectLocalSnapshot() {
+    const data = {};
+    MOMENTUM_STATE_KEYS.forEach(key => {
+        const value = localStorage.getItem(key);
+        if (value !== null) data[key] = value;
+    });
+    const hasExistingProgress = Object.keys(data).some(key => key !== 'darkMode' && key !== 'hasOnboarded');
+    const fallbackTime = hasExistingProgress ? new Date().toISOString() : new Date(0).toISOString();
+    return { data, updatedAt: localStorage.getItem('momentum_state_updated_at') || fallbackTime };
+}
+
+async function initializeMomentumAuth() {
+    const client = getMomentumClient();
+    if (!client) return;
+    await new Promise(resolve => {
+        const unsubscribe = client.auth.onAuthStateChanged(async currentUser => {
+            unsubscribe();
+            user = currentUser || null;
+            resolve();
+        }, error => {
+            console.error('Could not restore Momentum session:', error);
+            resolve();
+        });
+    });
+    if (user && !user.isAnonymous) await syncMomentumState();
+    client.auth.onAuthStateChanged(nextUser => {
+        user = nextUser || null;
+        updateNavAndSidebar();
+    });
+    updateNavAndSidebar();
+}
+
+function applySnapshot(snapshot) {
+    if (!snapshot?.data || typeof snapshot.data !== 'object') return;
+    MOMENTUM_STATE_KEYS.forEach(key => {
+        if (Object.prototype.hasOwnProperty.call(snapshot.data, key)) localStorage.setItem(key, snapshot.data[key]);
+        else localStorage.removeItem(key);
+    });
+    localStorage.setItem('momentum_state_updated_at', snapshot.updatedAt || new Date().toISOString());
+    skills = JSON.parse(localStorage.getItem('skills') || '[]');
+    userXP = parseInt(localStorage.getItem('userXP') || '0', 10);
+    userLevel = parseInt(localStorage.getItem('userLevel') || '1', 10);
+    streak = parseInt(localStorage.getItem('streak') || '0', 10);
+    lastActivityDate = localStorage.getItem('lastActivityDate');
+    darkMode = localStorage.getItem('darkMode') === 'true';
+    styledLogs = JSON.parse(localStorage.getItem('styledLogs') || '[]');
+    styledToSellMode = localStorage.getItem('styledToSellMode') === 'true';
+}
+
+async function syncMomentumState() {
+    if (!user || user.isAnonymous) return;
+    const client = getMomentumClient();
+    if (!client) return;
+    const localSnapshot = collectLocalSnapshot();
+    try {
+        const ref = client.db.collection('momentum_user_data').doc(user.uid);
+        const remoteDoc = await ref.get();
+        const remote = remoteDoc.exists ? remoteDoc.data() : null;
+        if (!remote) {
+            await ref.set({ data: localSnapshot.data, updatedAt: localSnapshot.updatedAt });
+        } else if (new Date(remote.updatedAt || 0) > new Date(localSnapshot.updatedAt)) {
+            applySnapshot({ data: remote.data, updatedAt: remote.updatedAt });
+            renderDashboard();
+        } else {
+            await ref.set({ data: localSnapshot.data, updatedAt: localSnapshot.updatedAt });
+        }
+        showToast('Progress synced to your account');
+    } catch (error) {
+        console.error('Momentum sync failed:', error);
+        showToast('Cloud sync is unavailable. Your progress is still saved on this device.', 'error');
+    }
+}
+
+function scheduleMomentumSync() {
+    if (!user || user.isAnonymous || !getMomentumClient()) return;
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(async () => {
+        const client = getMomentumClient();
+        const snapshot = collectLocalSnapshot();
+        try {
+            await client.db.collection('momentum_user_data').doc(user.uid).set({
+                data: snapshot.data, updatedAt: snapshot.updatedAt
+            });
+        } catch (error) {
+            console.error('Momentum sync failed:', error);
+            showToast('Saved on this device. Cloud sync will retry when available.', 'error');
+        }
+    }, 800);
+}
 
 // Predefined Styled to Sell goals
 const styledGoals = [
@@ -91,9 +200,9 @@ async function saveState() {
         localStorage.setItem('styledLogs', JSON.stringify(styledLogs));
         localStorage.setItem('styledToSellMode', styledToSellMode);
         localStorage.setItem('unlockedBadges', JSON.stringify(getUnlockedBadgeIds()));
-        if (user) {
-            localStorage.setItem('momentum_user', JSON.stringify(user));
-        }
+        const updatedAt = new Date().toISOString();
+        localStorage.setItem('momentum_state_updated_at', updatedAt);
+        scheduleMomentumSync();
     } catch (error) {
         console.error('Error saving state:', error);
         showToast('Error saving data locally', 'error');
@@ -102,15 +211,53 @@ async function saveState() {
     }
 }
 
-// Simple auth functions (local-only mode)
+// Authentication is optional; local progress stays available without an account.
 function openLoginModal() {
-    showToast('Momentum works offline! Your data saves locally.', 'success');
-    // For demo, just set a guest user
-    user = { id: 'guest_' + Date.now(), email: 'guest@momentum.local' };
-    localStorage.setItem('momentum_user', JSON.stringify(user));
-    updateNavAndSidebar();
-    renderDashboard();
-    closeLoginModal();
+    if (!getMomentumClient()) {
+        showToast('Add Firebase project settings to config.js to enable accounts. Your local progress is safe.', 'error');
+        return;
+    }
+    document.getElementById('login-modal')?.classList.remove('hidden');
+}
+
+async function loginWithEmail(email, password) {
+    const client = getMomentumClient();
+    if (!client) return openLoginModal();
+    try {
+        const credential = await client.auth.signInWithEmailAndPassword(email.trim(), password);
+        user = credential.user;
+        await syncMomentumState();
+        closeLoginModal();
+        updateNavAndSidebar();
+        renderDashboard();
+    } catch (error) { showToast(error.message, 'error'); }
+}
+
+async function signUpWithEmail(email, password) {
+    const client = getMomentumClient();
+    if (!client) return openLoginModal();
+    try {
+        const credential = await client.auth.createUserWithEmailAndPassword(email.trim(), password);
+        user = credential.user;
+        await syncMomentumState();
+        closeLoginModal();
+        updateNavAndSidebar();
+        renderDashboard();
+    } catch (error) { showToast(error.message, 'error'); }
+}
+
+async function resetPassword(email) {
+    const client = getMomentumClient();
+    if (!client) return openLoginModal();
+    if (!email.trim()) return showToast('Enter your email first.', 'error');
+    try {
+        await client.auth.sendPasswordResetEmail(email.trim());
+        showToast('Password reset email sent.');
+    } catch (error) { showToast(error.message, 'error'); }
+}
+
+async function loginWithMagicLink(email) {
+    showToast('Use email and password to sign in. You can reset your password from this form.', 'error');
 }
 
 function closeLoginModal() {
@@ -119,11 +266,11 @@ function closeLoginModal() {
 }
 
 function logout() {
+    getMomentumClient()?.auth.signOut().catch(error => console.error('Sign out failed:', error));
     user = null;
-    localStorage.removeItem('momentum_user');
     updateNavAndSidebar();
     renderDashboard();
-    showToast('Logged out');
+    showToast('Signed out. Your progress remains saved on this device.');
 }
 
 // Styled to Sell Mode unlock
@@ -1580,24 +1727,21 @@ async function submitFeedback() {
         return;
     }
 
+    const client = getMomentumClient();
+    if (!client) return showToast('Feedback needs Firebase setup. Your message is still here.', 'error');
+    if (!user || user.isAnonymous) return showToast('Sign in to send feedback. Your message is still here.', 'error');
+    if (feedback.length > 4000) return showToast('Please keep feedback under 4,000 characters.', 'error');
     try {
-        const response = await fetch('/api/send-feedback', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ feedback })
+        await client.db.collection('feedback').add({
+            userId: user.uid,
+            feedback,
+            createdAt: new Date().toISOString()
         });
-
-        const data = await response.json();
-
-        if (data.success) {
-            showToast('Feedback sent! Thank you 🎉');
-            closeFeedback();
-        } else {
-            showToast('Error sending feedback', 'error');
-        }
+        showToast('Feedback sent! Thank you 🎉');
+        closeFeedback();
     } catch (error) {
-        showToast('Something went wrong', 'error');
-        console.error(error);
+        showToast('Feedback could not be sent. Your progress remains saved.', 'error');
+        console.error('Feedback submission failed:', error);
     }
 }
 
@@ -1612,6 +1756,7 @@ function closeHelp() {
 // Initialize app
 async function init() {
     showLoading();
+    await initializeMomentumAuth();
     document.body.classList.toggle('dark', darkMode);
     const toggleIcon = document.getElementById('dark-mode-toggle');
     if (toggleIcon) {
@@ -1635,7 +1780,7 @@ async function init() {
         });
     }
 
-    if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+    if ('Notification' in window && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
         Notification.requestPermission();
     }
 

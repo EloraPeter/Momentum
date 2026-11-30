@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /momentum_user_data/{userId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll(['data', 'updatedAt'])
+        && request.resource.data.data is map
+        && request.resource.data.updatedAt is string;
+    }
+
+    match /feedback/{feedbackId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll(['userId', 'feedback', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.feedback is string
+        && request.resource.data.feedback.size() > 0
+        && request.resource.data.feedback.size() <= 4000;
+      allow read, update, delete: if false;
+    }
+  }
+}

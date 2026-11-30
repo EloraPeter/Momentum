@@ -53,7 +53,7 @@ Momentum was designed around several core engineering goals:
                    │
         ┌──────────┴──────────┐
         ▼                     ▼
- IndexedDB             Supabase Sync
+ IndexedDB             Firebase Sync
 (Local Storage)      (Cloud Backup)
         │                     │
         └──────────┬──────────┘
@@ -61,7 +61,15 @@ Momentum was designed around several core engineering goals:
             User Dashboard
 ```
 
-The application follows a **local-first architecture**, ensuring users experience immediate responsiveness while optionally synchronizing data across devices through Supabase authentication.
+The application follows a **local-first architecture**, ensuring users experience immediate responsiveness while optionally synchronizing data across devices through Firebase Authentication and Cloud Firestore.
+
+## Current account and sync status
+
+Momentum works without an account and keeps progress on the current device. Email/password sign-in, sign-up, password reset, and cross-device progress sync require owner-provided Firebase settings; they are not active on GitHub Pages until that setup is completed.
+
+To enable them, create a Firebase project, enable Email/Password in Authentication, create a Cloud Firestore database, and add the Firebase web app settings to [`config.js`](config.js). Publish [`firestore.rules`](firestore.rules) and add the deployed and local hostnames to Firebase Authentication's authorized domains. Firebase web settings are public identifiers; the Firestore rules restrict each account to its own progress document and allow feedback creation without feedback reads.
+
+Without `config.js` or a network connection, the app remains local-first and the account controls explain that setup is required. Existing local progress is retained on the device; after sign-in, the app compares timestamps and uses the newer snapshot.
 
 ---
 
@@ -132,7 +140,7 @@ Users can export their progress as:
 
 ## Cloud Synchronization
 
-Optional Supabase authentication enables:
+Optional Firebase authentication enables:
 
 * Secure login
 * Cross-device synchronization
@@ -158,7 +166,7 @@ The application was developed as a PWA to provide:
 
 ## Optional Cloud Sync
 
-Rather than requiring authentication, Momentum allows users to begin immediately while offering optional cloud synchronization through Supabase.
+Rather than requiring authentication, Momentum allows users to begin immediately while offering optional cloud synchronization through Firebase.
 
 This reduces onboarding friction while preserving cross-device functionality.
 
@@ -204,8 +212,8 @@ Momentum was optimized for responsiveness through:
 
 ## Backend Services
 
-* Supabase Authentication
-* Supabase Database
+* Firebase Authentication
+* Cloud Firestore
 
 ## PWA
 
@@ -245,14 +253,14 @@ Open the application in your browser.
 
 # Optional Cloud Setup
 
-To enable cloud synchronization:
+To enable cross-device synchronization:
 
-1. Create a Supabase project.
-2. Configure authentication.
-3. Create the required database tables.
-4. Update your Supabase URL and API key inside the project.
+1. Create a Firebase project and enable Email/Password sign-in.
+2. Create a Cloud Firestore database.
+3. Add the Firebase web app settings to `config.js`.
+4. Publish `firestore.rules` and authorize the deployed and local hostnames in Firebase Authentication.
 
-The application functions perfectly without cloud services.
+Without this setup, progress remains available in the current browser only. Firebase's web configuration is public; never rely on hiding it for security. Configure Authentication and Firestore rules before accepting real user data.
 
 ---
 
