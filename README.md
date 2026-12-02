@@ -192,6 +192,12 @@ Momentum was optimized for responsiveness through:
 * Progressive enhancement
 * Fast repeat loads
 
+The phone layout keeps navigation and actions within thumb reach, gives dialogs their own scroll area when the on-screen keyboard is open, respects safe areas on notched devices, and honors reduced-motion preferences. Cloud accounts remain optional; without Firebase setup, local progress continues to work on the current browser.
+
+## Checks
+
+Run `npm ci` and `npm test` to verify progress snapshot merging and the local-first account fallback. `node tests/static-app.test.cjs` checks the published page wiring, account rules, and mobile layout styles. GitHub Actions runs these checks and JavaScript syntax validation for pull requests.
+
 ---
 
 # Tech Stack

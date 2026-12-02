@@ -340,6 +340,15 @@ body.sidebar-open {
 }
 
 @media (max-width: 640px) {
+    body {
+        overflow-x: hidden;
+    }
+
+    main {
+        width: 100%;
+        min-width: 0;
+    }
+
     header h1 {
         font-size: 1.25rem;
     }
@@ -359,6 +368,73 @@ body.sidebar-open {
     h1 img {
         width: 28px;
         margin-right: 8px;
+    }
+
+    button,
+    select,
+    input,
+    textarea {
+        font-size: 16px;
+    }
+
+    button,
+    select {
+        min-height: 44px;
+    }
+
+    #login-modal,
+    #onboarding-modal,
+    #add-skill-modal,
+    #edit-skill-modal,
+    #feedback-modal,
+    #help-modal,
+    #share-modal,
+    #styled-mode-modal,
+    #badge-gallery-modal {
+        align-items: flex-start;
+        overflow-y: auto;
+        padding: max(1rem, env(safe-area-inset-top)) 0 max(1rem, env(safe-area-inset-bottom));
+    }
+
+    #login-modal > div,
+    #onboarding-modal > div,
+    #add-skill-modal > div,
+    #edit-skill-modal > div,
+    #feedback-modal > div,
+    #help-modal > div,
+    #share-modal > div,
+    #styled-mode-modal > div,
+    #badge-gallery-modal > div {
+        width: min(100% - 2rem, 32rem);
+        max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .heatmap-day {
+        width: 16px;
+        height: 16px;
+        margin: 1px;
+    }
+
+    .skill-card:hover {
+        transform: none;
+    }
+
+    #fab {
+        bottom: calc(1.5rem + env(safe-area-inset-bottom));
+        right: max(1.5rem, env(safe-area-inset-right));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }
 
