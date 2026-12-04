@@ -2,9 +2,9 @@
 
 > **An offline-first productivity platform engineered to help users build long-term consistency through structured skill development, habit tracking, and gamified progression.**
 
-Momentum is a production-ready Progressive Web App (PWA) designed to demonstrate modern frontend engineering principles while solving a real-world problem: helping people stay consistent as they learn new skills and build better habits.
+Momentum is an offline-first Progressive Web App (PWA) prototype for helping people stay consistent as they learn skills and build habits. It combines local progress storage, optional Firebase sign-in and sync, analytics, and gamified progress.
 
-Unlike traditional productivity applications that rely heavily on constant internet connectivity, Momentum follows an **offline-first architecture**, ensuring users can continue working seamlessly even without an internet connection. The application combines local-first data storage, optional cloud synchronization, interactive analytics, and gamification into a fast, responsive experience.
+Momentum follows an **offline-first architecture** so core progress remains available without an internet connection. Firebase account access and cross-device sync require a connection; local progress remains available when they are unavailable.
 
 Originally built to support my own learning journey, Momentum has evolved into a comprehensive productivity platform suitable for developers, students, creators, freelancers, entrepreneurs, and professionals committed to continuous growth.
 
@@ -257,16 +257,13 @@ Open the application in your browser.
 
 ---
 
-# Optional Cloud Setup
+# Firebase account and sync setup
 
-To enable cross-device synchronization:
+The published project is configured to use the `momentum-elorapeter-progress` Firebase project. Email/Password sign-in, Cloud Firestore in `africa-south1`, and the `elorapeter.github.io` authorized domain are configured. The app keeps local progress and offers account sign-in for cross-device synchronization.
 
-1. Create a Firebase project and enable Email/Password sign-in.
-2. Create a Cloud Firestore database.
-3. Add the Firebase web app settings to `config.js`.
-4. Publish `firestore.rules` and authorize the deployed and local hostnames in Firebase Authentication.
+To run your own copy, create a Firebase web app, enable Email/Password sign-in, create Firestore, add the deployed hostname to Authorized domains, update `config.js`, and publish the rules in `firestore.rules`. Firebase web settings are public identifiers; Firestore rules and Firebase Authentication protect user data. Never put service-account keys in this static app.
 
-Without this setup, progress remains available in the current browser only. Firebase's web configuration is public; never rely on hiding it for security. Configure Authentication and Firestore rules before accepting real user data.
+The automated checks validate local progress merging, page assets, and mobile styles. They do not exercise live Firebase account creation or a two-device sync session, so verify those flows in your own Firebase project before relying on them.
 
 ---
 
