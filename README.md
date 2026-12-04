@@ -63,13 +63,13 @@ Momentum was designed around several core engineering goals:
 
 The application follows a **local-first architecture**, ensuring users experience immediate responsiveness while optionally synchronizing data across devices through Firebase Authentication and Cloud Firestore.
 
-## Current account and sync status
+## Account and sync status
 
-Momentum works without an account and keeps progress on the current device. Email/password sign-in, sign-up, password reset, and cross-device progress sync require owner-provided Firebase settings; they are not active on GitHub Pages until that setup is completed.
+Momentum is configured for Firebase project `momentum-elorapeter-progress`. Email/Password sign-in is enabled, Cloud Firestore is provisioned in `africa-south1`, and `elorapeter.github.io` is an authorized Firebase Authentication domain. The Firebase web settings in [`config.js`](config.js) are public client identifiers; access to cloud progress is controlled by [`firestore.rules`](firestore.rules), which limits each account to its own progress document and allows feedback creation without feedback reads.
 
-To enable them, create a Firebase project, enable Email/Password in Authentication, create a Cloud Firestore database, and add the Firebase web app settings to [`config.js`](config.js). Publish [`firestore.rules`](firestore.rules) and add the deployed and local hostnames to Firebase Authentication's authorized domains. Firebase web settings are public identifiers; the Firestore rules restrict each account to its own progress document and allow feedback creation without feedback reads.
+The app remains usable without an account and stores progress locally first. After a user signs in, the app can sync progress across devices; it compares timestamps when reconciling a local and cloud snapshot. A network connection is needed for account access and cloud sync, while existing device progress remains available offline.
 
-Without `config.js` or a network connection, the app remains local-first and the account controls explain that setup is required. Existing local progress is retained on the device; after sign-in, the app compares timestamps and uses the newer snapshot.
+To deploy Firestore rules after changing them, run `firebase deploy --only firestore:rules` from this directory with the Firebase CLI authenticated to the configured project. Firebase Authentication accepts the shared GitHub Pages hostname, so the domain authorization applies to all repositories hosted under `elorapeter.github.io`.
 
 ---
 
